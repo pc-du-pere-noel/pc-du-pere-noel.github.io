@@ -100,7 +100,7 @@ button.b:disabled{opacity:.35;cursor:default}
 .ucard b{display:block;font-size:26px}.ucard span{font-size:14px;color:var(--muted)}
 .ucard.used{visibility:hidden}
 .ladder{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-height:84px;margin-top:14px;padding:8px;border-radius:12px;background:#f4f1ea}
-.ladder .ucard{cursor:default;border-color:var(--ok);background:#e6f5ec;animation:pop .3s}
+.ladder .ucard{cursor:default;border-color:var(--ok);background:#e6f5ec;animation:hpop .3s}
 .ladder .x{font-weight:800;color:var(--accent);font-size:16px}
 .usb{display:flex;align-items:center;gap:14px;margin:12px 0}
 .usbbar{width:420px;max-width:70vw;height:46px;border-radius:10px;border:3px solid var(--ink);background:#fff;overflow:hidden;position:relative}
@@ -223,7 +223,7 @@ button.b:disabled{opacity:.35;cursor:default}
 @keyframes conf{to{top:105vh;opacity:.2;transform:rotate(540deg)}}
 .story{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(27,31,59,.85);z-index:85}
 .story.show{display:flex}
-.story .box{background:#fff;border-radius:20px;padding:28px 36px;max-width:580px;text-align:center;font-size:19px;line-height:1.5;border-top:10px solid #e30613;animation:pop .3s}
+.story .box{background:#fff;border-radius:20px;padding:28px 36px;max-width:580px;text-align:center;font-size:19px;line-height:1.5;border-top:10px solid #e30613;animation:hpop .3s}
 .story h2{font-size:30px;margin:6px 0 10px}
 .cele{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:88;background:rgba(27,31,59,.35);cursor:pointer}
 .cele.show{display:flex}
@@ -653,6 +653,24 @@ button,.dot,.fi,.place,.crumb,.sobj,.dev,.bin,.tnode,.ucard,.opt,canvas{touch-ac
   .pv-gold{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pv-gold div{font-size:15px}
   .pres .tt{font-size:14px}
 }
+
+/* cours obligatoire, questions flash, aide */
+#pnext.wait{opacity:.55;position:relative;overflow:hidden;cursor:wait}
+#pnext.wait::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:0;background:#fff;animation:pfill var(--w,3s) linear forwards}
+@keyframes pfill{to{width:100%}}
+.pv-flash{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;max-width:860px}
+.pv-flash .fnum{font:16px var(--mono);color:var(--muted);text-transform:uppercase}
+.pv-flash .fq{font-size:30px;font-weight:700;text-align:center}
+.pv-flash .opts{width:100%;gap:12px}
+.pv-flash .opt{font-size:22px}
+.gate{display:flex;flex-direction:column;align-items:center;gap:14px;padding:34px 20px;text-align:center}
+.gate .gico{font-size:60px;line-height:1}
+.gate .pgo{font-size:24px!important;padding:14px 28px!important}
+.gate p{margin:0;color:var(--muted)}
+.coursehelp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff7d6;color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 rgba(0,0,0,.25);padding:8px 14px;margin:0 0 14px;font-weight:600;animation:hpop .3s}
+.coursehelp>span{flex:1;min-width:200px}
+@keyframes hpop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:760px){.pv-flash .fq{font-size:19px}.pv-flash .opt{font-size:16px}.gate .pgo{font-size:17px!important;padding:10px 14px!important}.coursehelp{font-size:14px}}
 </style>
 </head>
 <body>
@@ -769,7 +787,7 @@ function renderHeader() {
   }
   CHAPTERS[S.ch].missions.forEach((M, m) => {
     const got = M.items.filter((_, i) => stars[key(S.ch, m, i)]).length;
-    const b = el("button", "mbtn" + (m === S.m ? " active" : ""), `${m + 1}. ${M.title}<span class="st">${M.noStar ? "" : "★".repeat(got) + "☆".repeat(M.items.length - got)}</span>`);
+    const b = el("button", "mbtn" + (m === S.m ? " active" : ""), `${needCourse(S.ch) ? "🔒 " : ""}${m + 1}. ${M.title}<span class="st">${M.noStar ? "" : "★".repeat(got) + "☆".repeat(M.items.length - got)}</span>`);
     b.onclick = () => { S.m = m; S.i = firstUndone(S.ch, m); render(); };
     nav.append(b);
   });
@@ -878,7 +896,7 @@ function refreshDots() {
 
 /* ---------- affichage d'un écran ---------- */
 function render() {
-  S.won = false; dotsBox = null; keyHook = null;
+  S.won = false; dotsBox = null; keyHook = null; failN = 0; failT = 0;
   cleanup.forEach(f => { try { f(); } catch (e) {} }); cleanup = [];
   closeCtx();
   clearTimeout($("cele")._t); $("cele").classList.remove("show");
@@ -889,6 +907,7 @@ function render() {
   renderHeader();
   main.innerHTML = "";
   if (S.view === "theory") { $("fab").classList.remove("show"); renderTheory(main); return; }
+  if (needCourse(S.ch)) { $("fab").classList.remove("show"); renderGate(main); return; }
   const cons = el("div", "consigne"), bub = el("div", "bubble", `${M.consigne}<small>${M.sub || ""}</small>`);
   if (typeof THEORY !== "undefined" && THEORY[S.ch]) { const tb = el("button", "thlink", "📖 Revoir le cours"); tb.onclick = () => { S.view = "theory"; render(); window.scrollTo(0, 0); }; bub.prepend(tb); }
   cons.append(foxEl(4), bub); main.append(cons);
@@ -904,6 +923,16 @@ document.addEventListener("keydown", e => {
   if ($("pres").classList.contains("show") || $("cele").classList.contains("show") || $("story").classList.contains("show")) return;
   if (keyHook) keyHook(e);
 });
+
+/* ---------- erreurs répétées : après 2, le renard propose la diapo du cours ---------- */
+let failN = 0, failT = 0;
+new MutationObserver(recs => {
+  if (S.view === "theory" || S.ch >= PRES.length || CHAPTERS[S.ch].missions[S.m].type === "test") return;
+  const hit = recs.some(r => { const c = r.target.classList, o = r.oldValue || "";
+    return (c.contains("msg") && c.contains("bad")) || (c.contains("err") && !/\berr\b/.test(o)); });
+  if (!hit || Date.now() - failT < 700) return;
+  failT = Date.now(); if (++failN >= 2) courseHelp();
+}).observe($("main"), { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
 
 /* ---------- aides ---------- */
 function hintBox(hints) {
@@ -2178,7 +2207,7 @@ R.memo = (row) => {
 
 /* histoire de départ */
 function showStory(force) { if (LS.get("pcnoel-story", false) && !force) return; $("story").classList.add("show"); }
-$("storyGo").onclick = () => { $("story").classList.remove("show"); LS.set("pcnoel-story", true); };
+$("storyGo").onclick = () => { $("story").classList.remove("show"); LS.set("pcnoel-story", true); if (needCourse(S.ch)) presOpen(S.ch); };
 $("storyBtn").onclick = () => showStory(true);
 
 
@@ -2777,26 +2806,69 @@ const PRES = [
     { t: T2, c: at(T2, "rouge") + 5, a: at(T2, "rouge"), clip: "rouge", keys: "Ctrl + C", note: "Ctrl + C : une copie va dans le presse-papiers. Le texte reste." },
     { t: T2, c: T2.length, a: null, clip: "rouge", keys: "End", note: "Je vais à la fin de la ligne." },
     { t: T2 + "rouge", c: T2.length + 5, a: null, clip: "rouge", keys: "Ctrl + V", note: "Ctrl + V : je colle ! (Ctrl + X = couper : le texte part dans le presse-papiers.)" } ]),
-  { t: "LES 6 RACCOURCIS D'OR", l: "Ils marchent presque partout : Writer, Fichiers, Firefox…",
+  { t: "LES 6 RACCOURCIS D'OR", wait: 4500, l: "Ils marchent presque partout : Writer, Fichiers, Firefox…",
     init(st) { const g = pd("pv-gold"); [["Ctrl + C", "copier"], ["Ctrl + X", "couper"], ["Ctrl + V", "coller"], ["Ctrl + Z", "annuler"], ["Ctrl + Y", "rétablir"], ["Ctrl + A", "tout sélectionner"]]
       .forEach(([k, t], j) => { const d = pd("", `<b>${kcs(k)}</b>${t}`); d.style.animationDelay = (j * .6) + "s"; g.append(d); }); st.append(g); } } ]
 ];
 
-const pres = { c: 0, s: 0, k: 0, ctx: null };
-function presOpen(c) { if (document.activeElement) document.activeElement.blur(); closeCtx(); pres.c = c == null ? Math.min(S.ch, PRES.length - 1) : c; pres.s = 0; pres.k = 0; $("pres").classList.add("show"); presShow(); }
-function presClose() { pclear(); $("pres").classList.remove("show"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
-const presScenes = () => PRES[pres.c].concat([{ t: "À VOUS !", l: "", go: true }]);
+const pres = { c: 0, s: 0, k: 0, ctx: null, far: -1, until: 0, review: false, ret: null, fqs: null };
+/* ---------- cours obligatoire : mémoire de ce qui a été vu ---------- */
+let seen = LS.get("pcnoel-seen", {}) || {};
+const needCourse = c => !profOn && c < PRES.length && !seen[c];   // le mode enseignant (code) ouvre tout
+const posGet = () => LS.get("pcnoel-pos", {}) || {};
+function posSave() { const p = posGet(); p[pres.c] = { s: pres.s, far: pres.far }; LS.set("pcnoel-pos", p); }
+function presGo(c, s) {
+  pres.c = c; pres.k = 0; pres.ret = null; pres.fqs = null;
+  const p = posGet()[c];
+  if (s != null) { pres.s = s; pres.far = 1e9; }
+  else if (needCourse(c) && p) { pres.s = Math.min(p.s, PRES[c].length); pres.far = p.far; }
+  else { pres.s = 0; pres.far = needCourse(c) ? -1 : 1e9; }
+}
+function presOpen(c, s, review) {
+  if (document.activeElement) document.activeElement.blur(); closeCtx();
+  pres.review = !!review; pres.revS = review ? s : null;
+  presGo(c == null ? Math.min(S.ch, PRES.length - 1) : c, s);
+  $("pres").classList.add("show"); presShow();
+}
+function presClose() { pclear(); clearTimeout(pres.wt); $("pres").classList.remove("show"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function presBack() {            // retour à la mission en cours, sans la remettre à zéro
+  presClose(); pres.review = false;
+  document.documentElement.style.setProperty("--band", CHAPTERS[S.ch].color);
+}
+const presScenes = () => PRES[pres.c].concat([needCourse(pres.c)
+  ? { t: "QUESTIONS FLASH", l: "Réponds juste pour débloquer les missions.", flash: true }
+  : { t: "À VOUS !", l: "", go: true }]);
 function presCount(sc, s) { $("pcount").textContent = `${pres.s + 1} / ${sc.length}` + (s.n > 1 ? `  ·  ${"●".repeat(pres.k + 1)}${"○".repeat(s.n - pres.k - 1)}` : ""); }
+/* rythme : la première fois, « Suivant » attend la fin de l'animation */
+function pace(s) {
+  const nb = $("pnext"), key = pres.s * 100 + pres.k;
+  clearTimeout(pres.wt); nb.classList.remove("wait"); pres.until = 0;
+  nb.style.visibility = s.flash || s.go ? "hidden" : "";
+  if (!needCourse(pres.c) || pres.review || s.flash || s.go || key <= pres.far) return;
+  pres.far = key; posSave();
+  const dur = s.wait && !pres.k ? s.wait : pres.k ? 1800 : 3000;
+  pres.until = Date.now() + dur;
+  nb.style.setProperty("--w", dur + "ms"); void nb.offsetWidth; nb.classList.add("wait");
+  pres.wt = setTimeout(() => nb.classList.remove("wait"), dur);
+}
 function presShow() {
   pclear();
   const sc = presScenes(), s = sc[pres.s], st = $("pstage");
   const pt = $("ptitle"); pt.textContent = ""; pt.append(pxText(s.t, 13, 3, "#14162b", CHAPTERS[pres.c].color));
   $("pline").textContent = s.l;
+  $("pclose").textContent = pres.review ? "✕ Retour à la mission" : "✕ Fermer";
   const chips = $("pchaps"); chips.innerHTML = "";
-  PRES.forEach((_, c) => { const b = el("button", "pchip" + (c === pres.c ? " on" : ""), CHAPTERS[c].title); b.onclick = e => { e.stopPropagation(); pres.c = c; pres.s = 0; pres.k = 0; presShow(); }; chips.append(b); });
+  PRES.forEach((_, c) => { const b = el("button", "pchip" + (c === pres.c ? " on" : ""), (seen[c] || profOn ? "" : "🎬 ") + CHAPTERS[c].title); b.onclick = e => { e.stopPropagation(); pres.review = false; presGo(c); presShow(); }; chips.append(b); });
   document.documentElement.style.setProperty("--band", CHAPTERS[pres.c].color);
   st.innerHTML = "";
+  pace(s);
+  if (s.flash) { renderFlash(st); presCount(sc, s); return; }
   if (s.go) {
+    if (pres.review) {
+      st.append(foxEl(8, "jump"), pd("pv-big", "C'est plus clair ?"));
+      const b = el("button", "b primary pgo", "← Retour à la mission"); b.onclick = e => { e.stopPropagation(); presBack(); };
+      st.append(b); presCount(sc, s); return;
+    }
     st.append(foxEl(8, "jump"), pd("pv-big", "À vous de jouer, les lutins !"));
     const b = el("button", "b primary pgo", `Commencer l'étape « ${CHAPTERS[pres.c].title} » →`);
     b.onclick = e => { e.stopPropagation(); const c = pres.c; presClose(); S.view = "mission"; S.ch = c; S.m = 0; S.i = firstUndone(c, 0); render(); window.scrollTo(0, 0); };
@@ -2808,7 +2880,11 @@ function presShow() {
 }
 function presNext() {
   const sc = presScenes(), s = sc[pres.s];
-  if (s.n > 1 && pres.k < s.n - 1) { pres.k++; pclear(); s.step(pres.ctx, pres.k, $("pstage")); presCount(sc, s); return; }
+  if (s.flash) return;
+  if (pres.until && Date.now() < pres.until) { bump($("pnext")); return; }
+  if (s.n > 1 && pres.k < s.n - 1) { pres.k++; pclear(); s.step(pres.ctx, pres.k, $("pstage")); presCount(sc, s); pace(s); return; }
+  if (pres.ret != null) { pres.s = pres.ret; pres.ret = null; pres.k = 0; presShow(); return; }   // retour à la question flash
+  if (pres.review && pres.s === pres.revS) { presBack(); return; }                                    // diapo revue : on retourne à la mission
   if (pres.s < sc.length - 1) { pres.s++; pres.k = 0; presShow(); }
 }
 function presPrev() {
@@ -2816,8 +2892,96 @@ function presPrev() {
   if (s.n > 1 && pres.k > 0) { pres.k--; presShow(); return; }
   if (pres.s > 0) { pres.s--; const p = sc[pres.s]; pres.k = p.n > 1 ? p.n - 1 : 0; presShow(); }
 }
+
+/* ---------- questions flash : la bonne réponse est toujours o[0] (mélangée à l'affichage) ---------- */
+const FLASH = [
+ [ { q: "Le clavier est un périphérique…", o: ["d'entrée", "de sortie", "de stockage"], s: 2, w: "Je tape : l'information va VERS l'ordinateur." },
+   { q: "Les haut-parleurs sont un périphérique…", o: ["de sortie", "d'entrée", "de stockage"], s: 3, w: "L'ordinateur me rend le son : c'est une sortie." },
+   { q: "La clé USB sert à…", o: ["garder des fichiers (stockage)", "afficher les images", "taper du texte"], s: 4, w: "La clé USB garde les fichiers : c'est du stockage." },
+   { q: "Le casque-micro est…", o: ["entrée ET sortie", "seulement une entrée", "seulement une sortie"], s: 5, w: "Le micro envoie ma voix, les écouteurs me rendent le son." } ],
+ [ { q: "J'éteins sans enregistrer. Mon travail sur le bureau (mémoire vive)…", o: ["est perdu", "est gardé", "part à l'imprimante"], s: 2, w: "La mémoire vive se vide quand on éteint." },
+   { q: "Pour ranger mon travail dans l'armoire (le stockage), je fais…", o: ["Ctrl + S (enregistrer)", "Ctrl + Z", "Ctrl + P"], s: 3, w: "Enregistrer = ranger dans l'armoire." },
+   { q: "Quand j'ouvre un fichier, une copie va…", o: ["de l'armoire vers le bureau", "du bureau vers l'imprimante", "sur Internet"], s: 1, w: "Ouvrir = poser une copie sur le bureau (la mémoire vive)." },
+   { q: "Lequel est une « armoire » (un stockage) ?", o: ["Le SSD", "La mémoire vive", "L'écran"], s: 4, w: "Le SSD garde les fichiers, même éteint." } ],
+ [ { q: "Europe contient Suisse. Europe est…", o: ["le parent de Suisse", "l'enfant de Suisse", "la racine"], s: 1, w: "Le dossier qui contient = le parent." },
+   { q: "Le chemin d'accès, c'est…", o: ["les dossiers à ouvrir, de la racine jusqu'au fichier", "le nom du fichier", "la taille du fichier"], s: 2, w: "Système solaire / Continents / Europe / Suisse / Genève." },
+   { q: "Sur le disque réseau de l'école, je retrouve mes fichiers…", o: ["sur tous les postes de l'école", "seulement sur ce poste", "seulement à la maison"], s: 3, w: "Le disque réseau est sur le serveur de l'école." },
+   { q: "Quel nom respecte les règles ?", o: ["02-sapin-decore.jpg", "Sapin décoré.jpg", "sapin décoré FINAL.jpg"], s: 4, w: "Numéro, tirets, pas d'espace, pas d'accent." } ],
+ [ { q: "Le système d'exploitation (Linux, Windows, macOS), c'est…", o: ["le programme qui dirige l'ordinateur", "un périphérique", "un fichier texte"], s: 0, w: "C'est le chef d'orchestre de l'ordinateur." },
+   { q: "Copier puis coller un fichier…", o: ["fait un double : l'original reste", "le déplace", "l'efface"], s: 3, w: "Copier = un double. Couper = déplacer." },
+   { q: "Un fichier supprimé avec Suppr va…", o: ["dans la corbeille : on peut le récupérer", "disparaître pour toujours", "sur la clé USB"], s: 4, w: "La corbeille garde le fichier : on peut le restaurer." },
+   { q: "« sapin.jpg » : l'extension .jpg dit que c'est…", o: ["une image", "une musique", "un texte"], s: 5, w: ".jpg = une image." } ],
+ [ { q: "Sur la touche 2, le @ s'obtient avec…", o: ["Alt Gr + 2", "Maj + 2", "2 tout seul"], s: 0, w: "Le caractère en bas à droite = Alt Gr." },
+   { q: "Pour écrire ê : la touche morte ^, puis…", o: ["e", "Entrée", "Maj"], s: 2, w: "La touche morte attend la lettre suivante : ^ puis e = ê." },
+   { q: "Tu ne trouves pas un caractère. Que fais-tu ?", o: ["J'ouvre « Mon clavier » et je le tape", "J'abandonne", "Je tape au hasard"], s: 4, w: "« Mon clavier » allume les bonnes touches." },
+   { q: "Le caractère du HAUT d'une touche s'obtient avec…", o: ["Maj", "Alt Gr", "Ctrl"], s: 0, w: "Maj = le caractère du haut." } ],
+ [ { q: "Pour aller au début de la ligne :", o: ["Home", "End", "Ctrl + Z"], s: 0, w: "Home = début de la ligne, End = fin." },
+   { q: "Maj + une flèche sert à…", o: ["sélectionner", "effacer", "copier"], s: 1, w: "Maj + un déplacement = je surligne." },
+   { q: "Ctrl + V sert à…", o: ["coller", "copier", "couper"], s: 2, w: "C copie, X coupe, V colle." },
+   { q: "Ctrl + Z sert à…", o: ["annuler", "tout sélectionner", "rétablir"], s: 3, w: "Ctrl + Z = « oups », j'annule." } ]
+];
+function renderFlash(st) {
+  const c = pres.c;
+  if (!pres.fqs || pres.fqc !== c) { pres.fqs = shuffle(FLASH[c]).slice(0, 3); pres.fq = 0; pres.fqc = c; }
+  const q = pres.fqs[pres.fq], box = pd("pv-flash"), msg = pd("pv-note"), opts = pd("opts");
+  box.append(pd("fnum", `Question ${pres.fq + 1} / ${pres.fqs.length}`), pd("fq", esc(q.q)));
+  let done = false;
+  shuffle(q.o.map((_, i) => i)).forEach(i => {
+    const b = el("button", "opt", esc(q.o[i]));
+    b.onclick = e => { e.stopPropagation(); if (done) return; done = true;
+      if (i === 0) {
+        b.classList.add("yes"); msg.className = "pv-note ok"; msg.textContent = "✔ " + q.w; ding(); speak(q.w);
+        plater(() => { pres.fq++; if (pres.fq < pres.fqs.length) presShow(); else flashDone(); }, 1800);
+      } else {
+        b.classList.add("no"); bump(box); msg.className = "pv-note bad"; msg.textContent = "Pas tout à fait. On revoit ça ensemble !";
+        const rb = el("button", "b primary pgo", `🎬 Revoir « ${PRES[c][q.s].t} »`);
+        rb.onclick = e2 => { e2.stopPropagation(); pres.ret = pres.s; pres.s = q.s; pres.k = 0; presShow(); };
+        box.append(rb);
+      } };
+    opts.append(b);
+  });
+  box.append(opts, msg); st.append(box);
+}
+function flashDone() {
+  const c = pres.c; seen[c] = true; LS.set("pcnoel-seen", seen);
+  const p = posGet(); delete p[c]; LS.set("pcnoel-pos", p);
+  pres.fqs = null; confetti(); presShow();
+}
+
+/* ---------- écran d'attente : les missions sont fermées tant que le cours n'est pas vu ---------- */
+function renderGate(main) {
+  const CH = CHAPTERS[S.ch], n = PRES[S.ch].length, p = posGet()[S.ch];
+  const cons = el("div", "consigne"), bub = el("div", "bubble", `<b>Stop, lutin !</b> Avant les missions de l'étape « ${CH.title} », regarde le cours en entier.<small>À la fin du cours, 3 questions flash ouvrent les missions. Une erreur ? Le cours te remontre la bonne diapo.</small>`);
+  cons.append(foxEl(4), bub); main.append(cons);
+  const card = el("div", "card gate");
+  const b = el("button", "b primary pgo", p && p.s > 0 ? `🎬 Reprendre le cours (diapo ${Math.min(p.s + 1, n + 1)} / ${n + 1})` : "🎬 Regarder le cours");
+  b.onclick = () => presOpen(S.ch);
+  card.append(el("div", "gico", "🔒"), b, el("p", "", `${n} diapos animées, puis 3 questions flash.`));
+  main.append(card);
+}
+
+/* ---------- aide pendant les missions : après 2 erreurs, on propose la bonne diapo ---------- */
+const PHELP = {
+  "0-0": 1, "0-1": 2, "0-1-1": 5, "0-2-0": 1, "0-2-1": 2, "0-2-2": 3, "0-2-3": 5,
+  "1-0": 2, "1-0-1": 3, "1-3-0": 2, "1-3-2": 4, "1-3-3": 4, "1-3-4": 4,
+  "2-0": 1, "2-1": 2, "2-2": 4, "2-3-0": 1, "2-3-1": 4, "2-3-2": 5, "2-3-3": 1, "2-3-4": 0, "2-3-5": 3, "2-3-6": 3, "2-3-7": 4,
+  "3-0": 1, "3-1": 2, "3-2": 3, "3-3": 4, "3-4": 5, "3-5-0": 5, "3-5-1": 5, "3-5-2": 2, "3-5-3": 0, "3-5-4": 3, "3-5-5": 4, "3-5-6": 4,
+  "4-0": 2, "4-1": 0, "4-2": 1, "4-3-0": 0, "4-3-1": 0, "4-3-2": 2, "4-3-3": 3, "4-3-4": 0,
+  "5-0": 0, "5-1": 1, "5-3": 2, "5-4": 3, "5-5-0": 3, "5-5-1": 3, "5-5-2": 3, "5-5-3": 2, "5-5-4": 0
+};
+const helpSlide = () => { const a = PHELP[curKey()], b = PHELP[S.ch + "-" + S.m]; return a != null ? a : b != null ? b : null; };
+function courseHelp() {
+  const main = $("main"); if (main.querySelector(".coursehelp") || S.view === "theory" || S.ch >= PRES.length) return;
+  const sl = helpSlide(), box = el("div", "coursehelp");
+  box.append(foxEl(3), el("span", "", sl != null ? `Tu bloques ? La diapo « <b>${PRES[S.ch][sl].t}</b> » explique ça.` : "Tu bloques ? Relis le cours de cette étape."));
+  const b = el("button", "b primary", sl != null ? "🎬 Revoir la diapo" : "📖 Revoir le cours");
+  b.onclick = () => { if (sl != null) presOpen(S.ch, sl, true); else { S.view = "theory"; render(); window.scrollTo(0, 0); } };
+  box.append(b);
+  const cons = main.querySelector(".consigne"); if (cons) cons.after(box); else main.prepend(box);
+  speak("Tu bloques ? Revois la diapo du cours.");
+}
 $("presOpen").onclick = () => presOpen();
-$("pclose").onclick = e => { e.stopPropagation(); presClose(); render(); };
+$("pclose").onclick = e => { e.stopPropagation(); if (pres.review) presBack(); else { presClose(); render(); } };
 $("pnext").onclick = e => { e.stopPropagation(); presNext(); };
 $("pprev").onclick = e => { e.stopPropagation(); presPrev(); };
 $("pfull").onclick = e => { e.stopPropagation(); const p = $("pres"); if (!document.fullscreenElement) { if (p.requestFullscreen) p.requestFullscreen().catch(() => {}); } else document.exitFullscreen(); };
@@ -2826,7 +2990,7 @@ document.addEventListener("keydown", e => {
   if (!$("pres").classList.contains("show")) return;
   if (["ArrowRight", " ", "PageDown", "Enter", "ArrowDown"].includes(e.key)) { e.preventDefault(); presNext(); }
   else if (["ArrowLeft", "PageUp", "Backspace", "ArrowUp"].includes(e.key)) { e.preventDefault(); presPrev(); }
-  else if (e.key === "Escape") { presClose(); render(); }
+  else if (e.key === "Escape") $("pclose").click();
   else if (e.key === "f" || e.key === "F") $("pfull").click();
 });
 
